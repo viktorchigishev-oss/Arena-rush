@@ -1,1 +1,142 @@
 <\>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Arena Rush</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101522;color:white;font-family:Arial;overflow:hidden;touch-action:none}
+canvas{display:block;width:100vw;height:100dvh}
+#hud{position:absolute;top:15px;left:15px;font-size:17px}
+#start{position:absolute;inset:0;background:#101522dd;display:flex;align-items:center;justify-content:center;flex-direction:column}
+button{background:#ff653d;color:white;border:0;border-radius:14px;padding:17px 38px;font-size:23px;font-weight:bold}
+#controls{position:absolute;bottom:35px;width:100%;display:flex;justify-content:space-between;padding:0 30px;pointer-events:none}
+.control{width:105px;height:105px;border:3px solid #ffffff66;border-radius:50%;background:#ffffff22;display:grid;place-items:center;font-size:30px;pointer-events:auto}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">❤️ <span id="hp">100</span> | ⭐ <span id="score">0</span></div>
+<div id="controls">
+<div class="control" id="joy">🕹️</div>
+<div class="control" id="fire">🔥</div>
+</div>
+<div id="start">
+<h1>⚔️ ARENA RUSH</h1>
+<p>Выживи на арене!</p>
+<button onclick="startGame()">НАЧАТЬ ИГРУ</button>
+</div>
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+let w,h,player,enemies,bullets,score,hp,running=false;
+let dx=0,dy=0,shoot=false,lastSpawn=0;
+function resize(){
+w=canvas.width=innerWidth;
+h=canvas.height=innerHeight;
+}
+resize();addEventListener("resize",resize);
+
+function startGame(){
+player={x:w/2,y:h/2,r:17,speed:3.5};
+enemies=[];bullets=[];score=0;hp=100;
+running=true;
+document.getElementById("start").style.display="none";
+loop();
+}
+function enemy(){
+let side=Math.floor(Math.random()*4),x,y;
+if(side===0){x=0;y=Math.random()*h}
+if(side===1){x=w;y=Math.random()*h}
+if(side===2){x=Math.random()*w;y=0}
+if(side===3){x=Math.random()*w;y=h}
+enemies.push({x,y,r:15,speed:1+Math.random()*.7});
+}
+function loop(){
+if(!running)return;
+ctx.fillStyle="#101522";
+ctx.fillRect(0,0,w,h);
+
+// Арена
+ctx.strokeStyle="#26334b";
+ctx.lineWidth=1;
+for(let x=0;x<w;x+=45){
+ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();
+}
+for(let y=0;y<h;y+=45){
+ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();
+}
+
+// Игрок
+player.x=Math.max(18,Math.min(w-18,player.x+dx*player.speed));
+player.y=Math.max(18,Math.min(h-18,player.y+dy*player.speed));
+ctx.fillStyle="#38a5ff";
+ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
+
+// Враги
+if(Date.now()-lastSpawn>1100){
+enemy();lastSpawn=Date.now();
+}
+enemies.forEach((e,i)=>{
+let a=Math.atan2(player.y-e.y,player.x-e.x);
+e.x+=Math.cos(a)*e.speed;
+e.y+=Math.sin(a)*e.speed;
+ctx.fillStyle="#ff493f";
+ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();
+if(Math.hypot(e.x-player.x,e.y-player.y)<e.r+player.r){
+hp-=0.4;
+}
+});
+
+// Стрельба
+if(shoot&&Date.now()%9<2&&enemies.length){
+let e=enemies[0];
+let a=Math.atan2(e.y-player.y,e.x-player.x);
+bullets.push({x:player.x,y:player.y,vx:Math.cos(a)*8,vy:Math.sin(a)*8});
+}
+bullets.forEach((b,i)=>{
+b.x+=b.vx;b.y+=b.vy;
+ctx.fillStyle="#ffd34e";
+ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();
+enemies.forEach((e,j)=>{
+if(Math.hypot(b.x-e.x,b.y-e.y)<e.r+5){
+enemies.splice(j,1);
+bullets.splice(i,1);
+score+=10;
+}
+});
+});
+bullets=bullets.filter(b=>b.x>-10&&b.x<w+10&&b.y>-10&&b.y<h+10);
+
+document.getElementById("hp").textContent=Math.max(0,Math.floor(hp));
+document.getElementById("score").textContent=score;
+
+if(hp<=0){
+running=false;
+document.getElementById("start").style.display="flex";
+document.querySelector("#start h1").textContent="ИГРА ОКОНЧЕНА";
+document.querySelector("#start p").textContent="Твой счёт: "+score;
+document.querySelector("#start button").textContent="ИГРАТЬ СНОВА";
+return;
+}
+requestAnimationFrame(loop);
+}
+
+// Джойстик
+const joy=document.getElementById("joy");
+joy.addEventListener("touchmove",e=>{
+let t=e.touches[0],r=joy.getBoundingClientRect();
+let x=t.clientX-(r.left+r.width/2);
+let y=t.clientY-(r.top+r.height/2);
+let len=Math.hypot(x,y)||1;
+dx=x/Math.max(35,len);
+dy=y/Math.max(35,len);
+});
+joy.addEventListener("touchend",()=>{dx=0;dy=0});
+document.getElementById("fire").addEventListener("touchstart",e=>{e.preventDefault();shoot=true});
+document.getElementById("fire").addEventListener("touchend",()=>shoot=false);
+</script>
+</body>
+</html>
